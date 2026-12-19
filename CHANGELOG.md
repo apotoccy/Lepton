@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Raise the context cap from 256 to 4096 positions.
+- Split workspace and KV budgets: UEFI uses a 512 MB workspace and separate 2 GB KV region; BIOS32 keeps the combined 60 MB fallback.
+- Qwen2.5-Coder-1.5B Q4_K_M reports `max_seq = 4096`, `inference = supported`, and still returns token 64073 from `fwdpos 0 1`.
+
 - Unlock the implemented Q5_0/Q5_1/Q4_K/Q5_K/Q6_K decoders and raise the UEFI workspace heap to 512 MB with a platform-aware config budget.
 - Add Qwen2 architecture and QKV-bias support. Qwen2.5-Coder-1.5B Q4_K_M loads via the raw partition and returns a `fwdpos` token.
 

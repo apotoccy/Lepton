@@ -69,6 +69,9 @@ The UEFI model loader allocates three separate page-backed regions:
 - workspace: 512 MB;
 - KV cache: 2 GB.
 
+The context cap is 4096 positions. This 2 GB KV region fits Qwen2.5-Coder-1.5B
+and Llama 3.1 8B at 4K; it does not fit 8K context for the 8B model.
+
 These use `AllocatePages(AllocateAnyPages)`, so the model/workspace may be
 placed above 4 GB. The kernel receives their addresses through the platform
 contract; the 2 GB KV region covers the current 4K context target, not 8K.
@@ -101,7 +104,7 @@ chat
   prefilling 16 tokens...
   prefill: 57000 ms
   2 + 2 = 4.
-  ctx 47/256 | turns 1 | 8 tok / 50000 ms | heap 16/64 MB
+  ctx 47/4096 | turns 1 | 8 tok / 50000 ms | heap 16/64 MB
 ```
 
 Ctrl+C cancels 64-bit prefill. These QEMU timings are slow; native Ryzen

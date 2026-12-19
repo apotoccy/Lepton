@@ -20,8 +20,8 @@ Compiler and OS for edge AI inference, from 32-bit PCs to modern devices.
   boots both paths. The address ABI now carries 64-bit module, memory, and
   heap sizes; UEFI uses separate page-backed model/workspace/KV regions, a raw `LPRAWMOD`
   partition loader, Q4_K_M K-quant kernels, and Qwen2 QKV-bias support. The
-  Qwen2.5-Coder-1.5B Q4_K_M smoke test runs; Llama 3.1 8B config and 4K
-  context are next.
+  Qwen2.5-Coder-1.5B Q4_K_M smoke test runs at a 4096-position context cap;
+  Llama 3.1 8B field measurement and Stage 1 benchmarking are next.
 - **Next focus:** native PS/2/USB input, APIC ownership, and field validation
   on Ryzen hardware. UEFI64 now uses the optimized build path, a PIC/PIT timer
   interrupt, and verified native ask/chat.

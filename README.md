@@ -428,8 +428,9 @@ checksums, expected outputs, and test recipes.
 make iso MODEL=models/smallm.gguf
 ```
 
-The kernel caps SmolLM2's 8192-position metadata context to 256 positions for
-the current 60 MB workspace budget.
+The kernel caps the configured context at 4096 positions. UEFI uses a 512 MB
+workspace heap and a separate 2 GB KV region; BIOS32 keeps the 60 MB fallback
+budget.
 
 ## Model naming note
 
@@ -443,13 +444,13 @@ transformer layers (5.97M). The memory/performance arithmetic in
 These are the boundaries of the current implementation, not a wish list; see
 [ROADMAP.md](ROADMAP.md) for the work planned against them.
 
-- **Model dimensions.** Activation, KV, logits, and token-table workspaces are
-  sized from GGUF metadata, subject to a 60 MB budget and a 256-position
-  context cap. Q4_0 and Q8_0 are supported for inference; Q5_0/Q5_1 and
-  K-quant blocks are implemented but mixed K-quant models are refused. Tokenizer buffers are capacity-checked for the line and prompt
-  limits.
+- **Model dimensions.** Activation, logits, and token-table workspaces are
+  sized from GGUF metadata. UEFI uses a 512 MB workspace heap and a separate
+  2 GB KV region; BIOS32 falls back to a 60 MB combined budget. Q4_0, Q5_0/Q5_1,
+  Q8_0, and Q4_K/Q5_K/Q6_K blocks are supported; Q4_K_M models run. Tokenizer
+  buffers are capacity-checked for the line and prompt limits.
 - **Context safety.** The configured `max_seq` is enforced by the forward guard
-  and generation loops, with a hard cap of 256 KV positions. The KV cache is
+  and generation loops, with a hard cap of 4096 KV positions. The KV cache is
   allocated for exactly `max_seq` positions.
 - **Conversion policy.** Lossy numeric conversions and unsafe pointer
   conversions warn by default; `--strict-types` makes them errors. Explicit

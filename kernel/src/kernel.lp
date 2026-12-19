@@ -267,8 +267,8 @@ fn config_issue(cfg: ModelConfig) -> str {
         return "n_head * head_dim != n_embd";
     }
     if (cfg.max_seq <= 0) { return "invalid context length"; }
-    if (cfg.max_seq > 256) {
-        return "context length exceeds the 256-position cap";
+    if (cfg.max_seq > 4096) {
+        return "context length exceeds the 4096-position cap";
     }
     if (cfg.vocab_size <= 0) { return "invalid vocabulary size"; }
     if (cfg.rms_eps <= 0.0f) { return "invalid RMS epsilon"; }
@@ -302,15 +302,19 @@ fn config_memory_bytes(cfg: ModelConfig) -> i64 {
     let scratch = cfg.n_embd * wide * 4;
     let activation = (10 * cfg.n_embd + 3 * cfg.n_ff
                       + cfg.max_seq) * 4;
-    let kv = 2 * cfg.n_layer * cfg.max_seq
-           * (cfg.n_head_kv * cfg.head_dim) * 4;
     let token_table = cfg.vocab_size * 4;
     let logits = cfg.vocab_size * 4;
     let merge_table = 65536 * 4;
     let line_buf = 128;
     let rope = (cfg.head_dim / 2) * 8;
-    return scratch + activation + kv + token_table + logits
+    return scratch + activation + token_table + logits
          + merge_table + line_buf + rope;
+}
+
+/* Estimate the KV-cache bytes required by a model configuration. */
+fn config_kv_bytes(cfg: ModelConfig) -> i64 {
+    return 2 * cfg.n_layer * cfg.max_seq
+         * (cfg.n_head_kv * cfg.head_dim) * 4;
 }
 
 /* Workspace budget: platform heap when available, else the legacy 60 MB. */
@@ -320,9 +324,15 @@ fn config_budget() -> i64 {
     return 60 * 1024 * 1024;
 }
 
-/* Return true when the configuration fits the workspace budget. */
+/* Return true when workspace and KV fit their budgets. */
 fn config_fits(cfg: ModelConfig) -> bool {
-    return config_memory_bytes(cfg) <= config_budget();
+    let ws = config_memory_bytes(cfg);
+    let kv = config_kv_bytes(cfg);
+    let region = lp_plat_kv_size();
+    if (region > 0 as u64) {
+        return ws <= config_budget() && kv <= region as i64;
+    }
+    return ws + kv <= config_budget();
 }
 
 /* Return true when the configuration shape and memory are usable. */
@@ -332,7 +342,7 @@ fn config_allocatable(cfg: ModelConfig) -> bool {
         && cfg.n_head % cfg.n_head_kv == 0
         && cfg.head_dim > 0
         && cfg.n_head * cfg.head_dim == cfg.n_embd
-        && cfg.max_seq > 0 && cfg.max_seq <= 256
+        && cfg.max_seq > 0 && cfg.max_seq <= 4096
         && cfg.vocab_size > 0 && config_fits(cfg);
 }
 
@@ -1015,7 +1025,7 @@ fn forward_token_at_pos(model: ptr[u8], cfg: ModelConfig,
         return false;
     }
     if (!config_fits(cfg)) {
-        println("  inference error: workspace needs {config_memory_bytes(cfg)} bytes; budget is 62914560");
+        println("  inference error: workspace needs {config_memory_bytes(cfg)} bytes; budget is {config_budget()}");
         return false;
     }
     if (pos < 0 || pos >= cfg.max_seq) {
