@@ -33,9 +33,8 @@ kernel/arch/uefi64/        UEFI64 platform and boot
 | `make iso` | Stable | BIOS GRUB ISO |
 
 `kernel64-check` is a compile check; the bootable target is `uefi64-kernel`.
-The platform address ABI is 64-bit; the low-memory UEFI model/heap region is
-still temporarily below 4 GB and will be replaced by page-allocated regions in
-the next stage.
+The platform address ABI is 64-bit and UEFI uses separate page-allocated
+model, workspace, and KV regions.
 
 The UEFI64 hello application boots under OVMF, prints over serial and GOP,
 reports the UEFI memory map, and locates the Graphics Output Protocol.
@@ -44,9 +43,10 @@ The UEFI64 platform shell adds a framebuffer console with an embedded 8x16
 font, UEFI ConIn keyboard input, line editing/history, a 16 MB UEFI-backed
 heap, an RTC command, and `help`/`mem`/`config`/`clear`/`echo`/`quit`.
 
-The UEFI64 Lepton kernel links the shared kernel core with the UEFI platform,
-loads a Q4_0 GGUF from the EFI System Partition, copies it into low allocated
-memory, and runs inference. Under OVMF, SmolLM2-135M-Instruct Q4_0 reports
+The UEFI64 Lepton kernel links the shared kernel core with the UEFI platform.
+It supports Llama and Qwen2 configs, Q4_0/Q4_K/Q5_K/Q6_K weights, Qwen2 QKV
+biases, and the raw-partition loader. The Qwen2.5-Coder-1.5B Q4_K_M smoke test
+returns a token from `fwdpos 0 1`. Under OVMF, SmolLM2-135M-Instruct Q4_0 reports
 `fwdpos 0 1` as token 28 (`,`).
 
 The model path is `\models\smollm2-instruct-q4_0.gguf`; the FAT image is
@@ -66,7 +66,7 @@ is read through UEFI Block I/O. This bypasses FAT32's 4 GB file limit.
 The UEFI model loader allocates three separate page-backed regions:
 
 - model: file size, up to 15 GB;
-- workspace: 256 MB;
+- workspace: 512 MB;
 - KV cache: 2 GB.
 
 These use `AllocatePages(AllocateAnyPages)`, so the model/workspace may be

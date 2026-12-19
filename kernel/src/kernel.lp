@@ -250,8 +250,8 @@ fn model_eos(model: ptr[u8]) -> i64 {
    parsed but not implemented yet. Returns an empty string when supported. */
 /* Return a human-readable unsupported-config reason, or an empty string. */
 fn config_issue(cfg: ModelConfig) -> str {
-    if (cfg.architecture != "llama") {
-        return "architecture is not supported (expected llama)";
+    if (cfg.architecture != "llama" && cfg.architecture != "qwen2") {
+        return "architecture is not supported (expected llama or qwen2)";
     }
     if (cfg.n_embd <= 0) { return "invalid n_embd"; }
     if (cfg.n_embd % 32 != 0) { return "n_embd is not a multiple of 32"; }
@@ -276,7 +276,8 @@ fn config_issue(cfg: ModelConfig) -> str {
     return "";
 }
 
-/* Return a reason when a model mixes unverified K-quant tensor types. */
+/* Return a reason when a model uses a tensor type the kernel cannot run.
+   Q4_0/Q5_0/Q5_1/Q8_0 and Q4_K/Q5_K/Q6_K are supported. */
 fn model_quant_issue(model: ptr[u8]) -> str {
     let tc = read_u64(model, 8);
     let kc = read_u64(model, 16);
@@ -284,9 +285,10 @@ fn model_quant_issue(model: ptr[u8]) -> str {
     for i in 0..(tc as i64) {
         let ti = parse_tensor_info(model, p);
         let ty = ti.ggml_type;
-        if (ty == 6 as u32 || ty == 7 as u32 || ty == 12 as u32
-                || ty == 13 as u32 || ty == 14 as u32) {
-            return "mixed K-quant model; use a Q4_0 or Q8_0 conversion";
+        if (ty != 0 as u32 && ty != 1 as u32 && ty != 2 as u32
+                && ty != 6 as u32 && ty != 7 as u32 && ty != 8 as u32
+                && ty != 12 as u32 && ty != 13 as u32 && ty != 14 as u32) {
+            return "unsupported quantized tensor type; use Q4_0, Q5_0/Q5_1, Q8_0, or K-quants";
         }
         p = p + tensor_info_size(model, p);
     }
@@ -311,9 +313,16 @@ fn config_memory_bytes(cfg: ModelConfig) -> i64 {
          + merge_table + line_buf + rope;
 }
 
+/* Workspace budget: platform heap when available, else the legacy 60 MB. */
+fn config_budget() -> i64 {
+    let hs = lp_plat_heap_size();
+    if (hs > 0 as u64) { return hs as i64; }
+    return 60 * 1024 * 1024;
+}
+
 /* Return true when the configuration fits the workspace budget. */
 fn config_fits(cfg: ModelConfig) -> bool {
-    return config_memory_bytes(cfg) <= 60 * 1024 * 1024;
+    return config_memory_bytes(cfg) <= config_budget();
 }
 
 /* Return true when the configuration shape and memory are usable. */
@@ -972,6 +981,23 @@ fn softmax_inplace(x: ptr[f32], n: i64) -> void {
 }
 
 /* Run one LLaMA forward pass and produce logits for a token at a position. */
+/* Add a 1-D bias tensor if present. Qwen2 uses Q/K/V attention biases. */
+fn add_bias_tensor(model: ptr[u8], data_start: i64, name: str,
+                   vec: ptr[f32], n: i64, wbuf: ptr[f32]) -> bool {
+    let tc = read_u64(model, 8);
+    let kc = read_u64(model, 16);
+    let tstart = skip_kv_block(model, 24, kc);
+    let t = tensor_by_name(model, tstart, tc, name);
+    if (t.name_len == 0 as u64) { return true; }
+    if (t.dim0 as i64 != n) {
+        println("  inference error: bias shape mismatch for {name}");
+        return false;
+    }
+    if (!dequant_row_tensor(model, data_start, t, 0, wbuf)) { return false; }
+    for i in 0..n { vec[i] = vec[i] + wbuf[i]; }
+    return true;
+}
+
 fn forward_token_at_pos(model: ptr[u8], cfg: ModelConfig,
                         token: i64, pos: i64,
                         wbuf: ptr[f32], act: ptr[f32],
@@ -1055,6 +1081,12 @@ fn forward_token_at_pos(model: ptr[u8], cfg: ModelConfig,
         let av_t = tensor_by_name(model, tstart, tc, "blk.{layer}.attn_v.weight");
         if (!matvec_tensor(model, data_start, av_t, normed, v_buf,
                            kv_dim, n_embd)) { return false; }
+        if (!add_bias_tensor(model, data_start,
+                             "blk.{layer}.attn_q.bias", q_buf, n_embd, wbuf)) { return false; }
+        if (!add_bias_tensor(model, data_start,
+                             "blk.{layer}.attn_k.bias", k_buf, kv_dim, wbuf)) { return false; }
+        if (!add_bias_tensor(model, data_start,
+                             "blk.{layer}.attn_v.bias", v_buf, kv_dim, wbuf)) { return false; }
 
         /* RoPE (identity at pos=0) */
         rope_apply(q_buf, pos, freqs, n_head, head_dim);
@@ -1237,6 +1269,12 @@ fn prefill_tokens(model: ptr[u8], cfg: ModelConfig,
                                kv_dim, n_embd)) { return false; }
             if (!matvec_tensor(model, data_start, av_t, normed, v,
                                kv_dim, n_embd)) { return false; }
+            if (!add_bias_tensor(model, data_start,
+                                 "blk.{layer}.attn_q.bias", q, n_embd, wbuf)) { return false; }
+            if (!add_bias_tensor(model, data_start,
+                                 "blk.{layer}.attn_k.bias", k, kv_dim, wbuf)) { return false; }
+            if (!add_bias_tensor(model, data_start,
+                                 "blk.{layer}.attn_v.bias", v, kv_dim, wbuf)) { return false; }
             let pos = start_pos + t;
             rope_apply(q, pos, freqs, n_head, head_dim);
             rope_apply(k, pos, freqs, n_head_kv, head_dim);

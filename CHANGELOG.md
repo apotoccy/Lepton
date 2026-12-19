@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Unlock the implemented Q5_0/Q5_1/Q4_K/Q5_K/Q6_K decoders and raise the UEFI workspace heap to 512 MB with a platform-aware config budget.
+- Add Qwen2 architecture and QKV-bias support. Qwen2.5-Coder-1.5B Q4_K_M loads via the raw partition and returns a `fwdpos` token.
+
 - Add a raw model partition loader that reads a 4 KiB `LPRAWMOD` header and GGUF through UEFI Block I/O, bypassing FAT32's 4 GB file limit. Add `tools/make_raw_model.py`, `raw-model-disk`, and `run-raw-model`; the ESP path remains the fallback.
 
 - Replace the low 160 MB UEFI pool with separate page-backed model, 256 MB workspace, and 2 GB KV regions. The model may be allocated above 4 GB; the BIOS32 fallback still uses the boot heap.

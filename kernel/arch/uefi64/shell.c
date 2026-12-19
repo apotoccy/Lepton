@@ -539,7 +539,7 @@ static EFI_STATUS alloc_model_regions(UINT64 fsize) {
     EFI_STATUS s;
     if (fsize == 0 || fsize > 15ULL * 1024 * 1024 * 1024) return 1;
     model_size = (UINTN)fsize;
-    heap_size = 256ULL * 1024 * 1024;
+    heap_size = 512ULL * 1024 * 1024;
     kv_size = 2ULL * 1024 * 1024 * 1024;
     s = alloc_pages_any(model_size, &model_addr);
     if (!(s & EFI_ERROR_MASK)) s = alloc_pages_any(heap_size, &heap_addr);
