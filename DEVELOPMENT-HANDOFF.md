@@ -8,7 +8,8 @@ modern-platform upgrade. Keep it current after every development session.
 - Branch: `main`
 - Last tag: `v0.5.0` at `e17d79d`
 - Latest completed session: **56 — 4K context**
-- Latest commit at handoff: `f805542`
+- In progress: **57 — Stage 1 benchmark (hardware results pending)**
+- Latest commit at handoff: `9c31f10`
 - `main` is ahead of `origin/main`; run `git status` for the current delta.
 
 The S9 BIOS32 path is frozen as the legacy target. Modern development targets
@@ -120,13 +121,13 @@ uses the boot-derived heap fallback.
 - Qwen `ask`/chat at 4K and full Llama 8B QA were not completed under QEMU.
 - Commit: `b87a145`.
 
-## Stage 1 remaining sessions
+### Session 57 — Stage 1 benchmark (in progress)
 
-### Session 57 — Stage 1 benchmark/decision gate
-
-- Measure load time, RAM, prefill, and tokens/s.
-- Compare with Linux + llama.cpp on the same machine.
-- Record failures and decide Stage 2 (AVX2 + SMP + 8K + 14B/15 GB).
+- Added `STAGE1-BENCHMARK.md` with Qwen/Llama measurement tables and commands.
+- Added raw-model loading progress (one dot per 64 MB).
+- Qwen and Llama hardware results are still pending.
+- Compare with Linux + llama.cpp on the same machine and decide Stage 2
+  (AVX2 + SMP + 8K + 14B/15 GB).
 
 ## Raw model format and test disk
 
@@ -215,7 +216,8 @@ UEFI fwdpos -> 28
   ~4.92 GB; full load has not completed under QEMU, so verify it on Ryzen.
 - FAT32 still cannot hold a >4 GB GGUF file; use the raw partition.
 - Q4_K_M works; Qwen2 is the quick verified test path.
-- Qwen fwdpos was verified at 4K; long Qwen `ask`/prefill was not.
+- Qwen fwdpos was verified at 4K; long Qwen `ask`/prefill and Llama 8B
+  hardware measurements are pending.
 - Current verified test models are SmolLM2 Q4_0, SmolLM2 Q4_K_M, and
   Qwen2.5-Coder-1.5B Q4_K_M at 4K context; Llama 3.1 8B remains the real 8B
   target and needs a Ryzen run.
