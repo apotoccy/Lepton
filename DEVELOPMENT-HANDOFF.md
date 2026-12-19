@@ -7,8 +7,8 @@ modern-platform upgrade. Keep it current after every development session.
 
 - Branch: `main`
 - Last tag: `v0.5.0` at `e17d79d`
-- Latest completed session: **55 — Q4_K_M and Qwen2 support**
-- Latest commit at handoff: `36ada9a`
+- Latest completed session: **56 — 4K context**
+- Latest commit at handoff: `b87a145`
 - `main` is ahead of `origin/main`; run `git status` for the current delta.
 
 The S9 BIOS32 path is frozen as the legacy target. Modern development targets
@@ -108,14 +108,19 @@ uses the boot-derived heap fallback.
   remain to be measured on the Ryzen.
 - Commit: `36ada9a`.
 
+### Session 56 — 4K context
+
+- Raised the context cap from 256 to 4096 positions.
+- Split workspace and KV budgets: UEFI uses a 512 MB workspace and a 2 GB
+  KV region; BIOS32 keeps the combined 60 MB fallback.
+- `config_fits` checks KV against the platform KV region capacity.
+- Qwen2.5-Coder-1.5B Q4_K_M reports `max_seq = 4096` and
+  `inference = supported`; `fwdpos 0 1` still returns token 64073.
+- The 2 GB KV region fits Qwen and Llama 8B at 4K, but not Llama 8B at 8K.
+- Qwen `ask`/chat at 4K and full Llama 8B QA were not completed under QEMU.
+- Commit: `b87a145`.
+
 ## Stage 1 remaining sessions
-
-### Session 56 — 4K context and 8B QA
-
-- Replace the 256-position context cap.
-- Allocate KV for 4K context.
-- Test `ask`/short chat on 8B.
-- Record memory use and timing.
 
 ### Session 57 — Stage 1 benchmark/decision gate
 
@@ -208,13 +213,14 @@ UEFI fwdpos -> 28
   ~4.92 GB; full load has not completed under QEMU, so verify it on Ryzen.
 - FAT32 still cannot hold a >4 GB GGUF file; use the raw partition.
 - Q4_K_M works; Qwen2 is the quick verified test path.
-- Qwen fwdpos was verified; long Qwen `ask`/prefill was not.
+- Qwen fwdpos was verified at 4K; long Qwen `ask`/prefill was not.
 - Current verified test models are SmolLM2 Q4_0, SmolLM2 Q4_K_M, and
-  Qwen2.5-Coder-1.5B Q4_K_M; Llama 3.1 8B remains the real 8B target.
+  Qwen2.5-Coder-1.5B Q4_K_M at 4K context; Llama 3.1 8B remains the real 8B
+  target and needs a Ryzen run.
 - `make raw-model-disk` creates a ~190 MB test image with SmolLM2 by default;
   use `RAW_MODEL=` for Qwen or Llama.
 - Mixed K-quant models (Q4_K_M etc.) are still refused.
-- Context is still capped at 256 positions.
+- Context cap is 4096 positions; Llama 8B at 8K needs a larger KV region.
 - KV region is fixed at 2 GB.
 - Native PS/2 input is unreliable; serial input is the supported native test
   path.
