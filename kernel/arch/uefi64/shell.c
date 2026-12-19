@@ -507,6 +507,24 @@ static EFI_STATUS open_model(EFI_FILE_PROTOCOL **out, UINT64 *size) {
     return 0;
 }
 
+#define RAW_MODEL_MAGIC "LPRAWMOD"
+#define RAW_MODEL_VERSION 1U
+#define RAW_MODEL_DATA_OFFSET 4096ULL
+
+typedef struct __attribute__((packed)) {
+    char magic[8];
+    UINT64 model_size;
+    UINT64 data_offset;
+    UINT32 version;
+    UINT32 reserved;
+} raw_model_header;
+
+static int raw_magic_ok(const UINT8 *p) {
+    const char *m = RAW_MODEL_MAGIC;
+    for (int i = 0; i < 8; i++) if (p[i] != (UINT8)m[i]) return 0;
+    return 1;
+}
+
 static EFI_STATUS alloc_pages_any(UINTN bytes, UINT64 *out) {
     UINTN pages = (bytes + 4095) / 4096;
     EFI_PHYSICAL_ADDRESS addr = 0;
@@ -516,24 +534,83 @@ static EFI_STATUS alloc_pages_any(UINTN bytes, UINT64 *out) {
     return 0;
 }
 
-static EFI_STATUS model_setup(void) {
-    EFI_FILE_PROTOCOL *file = 0;
-    UINT64 fsize = 0;
+static EFI_STATUS alloc_model_regions(UINT64 fsize) {
     UINT64 model_addr, heap_addr, kv_addr;
     EFI_STATUS s;
-    s = open_model(&file, &fsize);
-    if (s & EFI_ERROR_MASK) return s;
-    if (fsize == 0 || fsize > 15ULL * 1024 * 1024 * 1024) { file->Close(file); return 1; }
+    if (fsize == 0 || fsize > 15ULL * 1024 * 1024 * 1024) return 1;
     model_size = (UINTN)fsize;
     heap_size = 256ULL * 1024 * 1024;
     kv_size = 2ULL * 1024 * 1024 * 1024;
     s = alloc_pages_any(model_size, &model_addr);
     if (!(s & EFI_ERROR_MASK)) s = alloc_pages_any(heap_size, &heap_addr);
     if (!(s & EFI_ERROR_MASK)) s = alloc_pages_any(kv_size, &kv_addr);
-    if (s & EFI_ERROR_MASK) { file->Close(file); return 1; }
+    if (s & EFI_ERROR_MASK) return s;
     model_base = (UINT8 *)(UINTN)model_addr;
     heap_base = (UINT8 *)(UINTN)heap_addr;
     kv_base = (UINT8 *)(UINTN)kv_addr;
+    return 0;
+}
+
+static EFI_STATUS raw_model_setup(void) {
+    EFI_GUID bio_guid = { 0x964E5B21, 0x6459, 0x11D2,
+                          { 0x8E, 0x39, 0x00, 0xA0, 0xC9, 0x69, 0x72, 0x3B } };
+    typedef EFI_STATUS (EFIAPI *locate_fn)(UINT32, EFI_GUID *, void *, UINTN *, EFI_HANDLE **);
+    typedef EFI_STATUS (EFIAPI *handle_fn)(EFI_HANDLE, EFI_GUID *, void **);
+    typedef EFI_STATUS (EFIAPI *free_fn)(void *);
+    locate_fn lhb = (locate_fn)ST->BootServices->LocateHandleBuffer;
+    handle_fn hp = (handle_fn)ST->BootServices->HandleProtocol;
+    free_fn fp = (free_fn)ST->BootServices->FreePool;
+    EFI_HANDLE *handles = 0;
+    UINTN count = 0;
+    EFI_STATUS s = lhb(2, &bio_guid, 0, &count, &handles);
+    if (s & EFI_ERROR_MASK) return EFI_NOT_FOUND;
+    for (UINTN i = 0; i < count; i++) {
+        EFI_BLOCK_IO_PROTOCOL *bio = 0;
+        s = hp(handles[i], &bio_guid, (void **)&bio);
+        if ((s & EFI_ERROR_MASK) || !bio || !bio->Media) continue;
+        EFI_BLOCK_IO_MEDIA *m = bio->Media;
+        if (!m->MediaPresent || m->BlockSize == 0 || m->LastBlock < 8) continue;
+        UINT8 header[4096];
+        if (bio->ReadBlocks(bio, m->MediaId, 0, sizeof(header), header) & EFI_ERROR_MASK) continue;
+        if (!raw_magic_ok(header)) continue;
+        raw_model_header *rh = (raw_model_header *)header;
+        if (rh->version != RAW_MODEL_VERSION || rh->model_size == 0 ||
+            rh->data_offset < RAW_MODEL_DATA_OFFSET ||
+            (rh->data_offset % m->BlockSize) != 0) continue;
+        UINT64 media_bytes = (m->LastBlock + 1) * (UINT64)m->BlockSize;
+        if (rh->data_offset > media_bytes ||
+            rh->model_size > media_bytes - rh->data_offset) continue;
+        if (alloc_model_regions(rh->model_size) != 0) { fp(handles); return 1; }
+        UINT64 lba = rh->data_offset / m->BlockSize;
+        UINT64 remaining = rh->model_size;
+        UINT8 *dest = model_base;
+        while (remaining != 0) {
+            UINTN want = remaining > 64ULL * 1024 * 1024 ? 64ULL * 1024 * 1024 : (UINTN)remaining;
+            want = (UINTN)(((UINT64)want + m->BlockSize - 1) / m->BlockSize * m->BlockSize);
+            if (bio->ReadBlocks(bio, m->MediaId, lba, want, dest) & EFI_ERROR_MASK) {
+                fp(handles); return 1;
+            }
+            UINT64 done = remaining > want ? (UINT64)want : remaining;
+            remaining -= done;
+            lba += want / m->BlockSize;
+            dest += want;
+        }
+        fp(handles);
+        return 0;
+    }
+    fp(handles);
+    return EFI_NOT_FOUND;
+}
+
+static EFI_STATUS model_setup(void) {
+    EFI_STATUS s = raw_model_setup();
+    if (s == 0) return 0;
+    if (s != EFI_NOT_FOUND) return s;
+    EFI_FILE_PROTOCOL *file = 0;
+    UINT64 fsize = 0;
+    s = open_model(&file, &fsize);
+    if (s & EFI_ERROR_MASK) return s;
+    if (alloc_model_regions(fsize) != 0) { file->Close(file); return 1; }
     UINTN got = (UINTN)fsize;
     s = file->Read(file, &got, model_base);
     file->Close(file);

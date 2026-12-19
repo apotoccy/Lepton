@@ -58,7 +58,12 @@ available, calls `ExitBootServices`, installs an exception IDT, remaps the
 PIC, and runs a 100 Hz PIT timer interrupt. It uses direct GOP output,
 interrupt-driven ticks, and serial input.
 
-The UEFI model loader now allocates three separate page-backed regions:
+The UEFI model loader prefers a raw model partition when one is present;
+otherwise it falls back to the ESP. A raw model partition starts with a 4 KiB
+`LPRAWMOD` header (model size, data offset, version) followed by the GGUF, and
+is read through UEFI Block I/O. This bypasses FAT32's 4 GB file limit.
+
+The UEFI model loader allocates three separate page-backed regions:
 
 - model: file size, up to 15 GB;
 - workspace: 256 MB;

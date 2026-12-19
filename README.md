@@ -48,6 +48,8 @@ make run-uefi64-kernel # boot it with SmolLM2 Q4_0 from the ESP
 make iso-s9            # BIOS-only USB ISO for the S9 (SmolLM2)
 make iso-hybrid        # BIOS32 + UEFI64 hybrid ISO for UEFI/Ryzen
 make uefi64-native     # optional ExitBootServices native mode
+make raw-model-disk    # GPT disk with a raw LPRAWMOD model partition
+make run-raw-model     # native UEFI from the raw model partition
 make run-uefi64-native # native mode under OVMF (serial input)
 ```
 

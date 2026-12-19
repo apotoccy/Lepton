@@ -47,6 +47,10 @@ UEFI64_NATIVE_SH  := $(UEFI64_OUT)/kernel-shell-native.o
 UEFI64_IDT_OBJ    := $(UEFI64_OUT)/idt.o
 UEFI64_IDT_ASM    := $(UEFI64_OUT)/idt_asm.o
 UEFI64_NATIVE_DISK := $(UEFI64_OUT)/native-disk.img
+RAW_MODEL          ?= $(UEFI_MODEL)
+RAW_MODEL_IMG      := $(UEFI64_OUT)/raw-model.img
+RAW_DISK           := $(UEFI64_OUT)/raw-disk.img
+RAW_MEMORY         ?= 8192
 UEFI64_ESP    := $(UEFI64_OUT)/esp.img
 UEFI64_DISK   := $(UEFI64_OUT)/disk.img
 QEMU64        ?= qemu-system-x86_64
@@ -83,7 +87,7 @@ HAVE_M32 := $(shell printf 'int main(void){return 0;}\n' > /tmp/.lp_m32.c; \
 .PHONY: all 64 32 asm run run32 \
         kernel kernel32 kernel64-check uefi64 uefi64-esp run-uefi64 \
         uefi64-shell run-uefi64-shell uefi64-kernel run-uefi64-kernel \
-        uefi64-native run-uefi64-native \
+        uefi64-native run-uefi64-native raw-model-disk run-raw-model \
         iso-hybrid run-iso-hybrid run-iso-hybrid-uefi iso-s9 run-iso-s9 \
         kernel-c kernel-bin iso run-kernel \
         clean clean-kernel check-m32 help
@@ -243,6 +247,31 @@ $(UEFI64_NATIVE_DISK): $(UEFI64_NATIVE) $(UEFI_MODEL)
 run-uefi64-native: $(UEFI64_NATIVE_DISK)
 	$(QEMU64) -bios $(OVMF) -drive format=raw,file=$(UEFI64_NATIVE_DISK) \
 	    -serial stdio -display none -no-reboot -m 1024
+
+
+$(RAW_MODEL_IMG): $(RAW_MODEL) tools/make_raw_model.py
+	@mkdir -p $(UEFI64_OUT)
+	python3 tools/make_raw_model.py $(RAW_MODEL) $@
+
+$(RAW_DISK): $(UEFI64_NATIVE) $(RAW_MODEL_IMG)
+	@mkdir -p $(UEFI64_OUT)/raw-esp/EFI/BOOT
+	cp $(UEFI64_NATIVE) $(UEFI64_OUT)/raw-esp/EFI/BOOT/BOOTX64.EFI
+	rm -f $(UEFI64_OUT)/raw-esp.img $@
+	dd if=/dev/zero of=$(UEFI64_OUT)/raw-esp.img bs=1M count=100 status=none
+	mkfs.fat -F16 $(UEFI64_OUT)/raw-esp.img >/dev/null
+	mcopy -i $(UEFI64_OUT)/raw-esp.img -s $(UEFI64_OUT)/raw-esp/EFI ::/
+	@size=$$(stat -c%s $(RAW_MODEL_IMG)); \
+		total=$$((101 * 1024 * 1024 + size + 1048576)); \
+		truncate -s $$total $@
+	parted -s $@ mklabel gpt mkpart ESP fat32 1MiB 101MiB set 1 esp on mkpart model 101MiB 100% >/dev/null
+	dd if=$(UEFI64_OUT)/raw-esp.img of=$@ bs=1M seek=1 conv=notrunc status=none
+	dd if=$(RAW_MODEL_IMG) of=$@ bs=1M seek=101 conv=notrunc status=none
+
+raw-model-disk: $(RAW_DISK)
+
+run-raw-model: $(RAW_DISK)
+	$(QEMU64) -bios $(OVMF) -drive format=raw,file=$(RAW_DISK) \\
+	    -serial stdio -display none -no-reboot -m $(RAW_MEMORY)
 
 $(UEFI64_SHELL_OBJ): kernel/arch/uefi64/shell.c kernel/arch/uefi64/uefi.h kernel/arch/uefi64/font8x16.h
 	@mkdir -p $(UEFI64_OUT)
@@ -547,6 +576,8 @@ help:
 	@echo "    make run-uefi64-kernel boot it with OVMF"
 	@echo "    make uefi64-native  build the ExitBootServices native mode"
 	@echo "    make run-uefi64-native boot native mode under OVMF"
+	@echo "    make raw-model-disk  build a raw model-partition test disk"
+	@echo "    make run-raw-model   boot native mode from the raw model partition"
 	@echo "    make kernel-c      emit only the Lepton-generated C"
 	@echo "    make kernel-bin    also produce a flat .bin"
 	@echo "    make iso           build a GRUB-bootable lepton.iso"

@@ -20,6 +20,7 @@ typedef uint64_t EFI_VIRTUAL_ADDRESS;
 #define EFI_SUCCESS 0
 #define EFI_ERROR_MASK 0x8000000000000000ULL
 #define EFI_BUFFER_TOO_SMALL 0x8000000000000005ULL
+#define EFI_NOT_FOUND 0x800000000000000EULL
 
 typedef struct {
     UINT32 Data1;
@@ -76,6 +77,32 @@ typedef struct {
                              UINTN Height, UINTN Delta);
     EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE *Mode;
 } EFI_GRAPHICS_OUTPUT_PROTOCOL;
+
+typedef struct {
+    UINT32 MediaId;
+    UINT8 RemovableMedia;
+    UINT8 MediaPresent;
+    UINT8 LogicalPartition;
+    UINT8 ReadOnly;
+    UINT8 WriteCaching;
+    UINT32 BlockSize;
+    UINT32 IoAlign;
+    UINT64 LastBlock;
+    UINT64 LowestAlignedLba;
+    UINT32 LogicalBlocksPerPhysicalBlock;
+    UINT32 OptimalTransferLengthGranularity;
+} EFI_BLOCK_IO_MEDIA;
+
+typedef struct EFI_BLOCK_IO_PROTOCOL {
+    UINT64 Revision;
+    EFI_BLOCK_IO_MEDIA *Media;
+    EFI_STATUS (EFIAPI *Reset)(struct EFI_BLOCK_IO_PROTOCOL *This, UINT8 ExtendedVerification);
+    EFI_STATUS (EFIAPI *ReadBlocks)(struct EFI_BLOCK_IO_PROTOCOL *This, UINT32 MediaId,
+                                    UINT64 Lba, UINTN BufferSize, void *Buffer);
+    EFI_STATUS (EFIAPI *WriteBlocks)(struct EFI_BLOCK_IO_PROTOCOL *This, UINT32 MediaId,
+                                     UINT64 Lba, UINTN BufferSize, void *Buffer);
+    EFI_STATUS (EFIAPI *FlushBlocks)(struct EFI_BLOCK_IO_PROTOCOL *This);
+} EFI_BLOCK_IO_PROTOCOL;
 
 typedef struct {
     EFI_STATUS (EFIAPI *Reset)(void *This, UINT8 ExtendedVerification);
