@@ -134,6 +134,18 @@ uses the boot-derived heap fallback.
   invalid for quality; retest it.
 - Commit: `5cb8fd8`.
 
+### Correctness fix — Qwen2 NeoX RoPE
+
+- Qwen2/Qwen2.5 use half-split (NeoX) rotary embeddings; Llama uses the
+  interleaved path.
+- Qwen2.5-Coder-0.5B Q4_K_M:
+  - `fwdpos 0 1` -> token 1820 (`Path`);
+  - `ask "what is 2+2?" 8` -> `2+2 equals 4.`;
+  - QEMU prefill 324.70 s, answer 83.22 s.
+- Qwen 1.5B still needs a retest after this fix; its earlier `bbe` output was
+  generated with the wrong RoPE convention.
+- Commit: `1322845`.
+
 ### Session 57 — Stage 1 benchmark (in progress)
 
 - Added `STAGE1-BENCHMARK.md` with Qwen/Llama measurement tables and commands.
@@ -229,9 +241,8 @@ UEFI fwdpos -> 28
   ~4.92 GB; full load has not completed under QEMU, so verify it on Ryzen.
 - FAT32 still cannot hold a >4 GB GGUF file; use the raw partition.
 - Q4_K_M works; Qwen2 is the quick verified test path.
-- Qwen 0.5B fwdpos and a QEMU `ask` were verified after the RoPE fix; Qwen
-  1.5B and Llama 8B need retesting with the fix. Hardware measurements are
-  pending.
+- Qwen 0.5B now answers `2+2 equals 4.` after the NeoX RoPE fix; Qwen 1.5B
+  and Llama 8B need retesting. Hardware measurements are pending.
 - Current verified test models are SmolLM2 Q4_0, SmolLM2 Q4_K_M, and
   Qwen2.5-Coder-0.5B Q4_K_M after the RoPE fix. Qwen 1.5B and Llama 3.1 8B
   need retesting at 4K after the fix; Llama remains the real 8B target.
