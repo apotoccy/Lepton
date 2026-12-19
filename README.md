@@ -155,6 +155,7 @@ native `ask`/`chat`; PS/2 is not reliable yet.
   inference design.
 - [Roadmap](ROADMAP.md) — status, history, and next work.
 - [Stage 1 benchmark report](STAGE1-BENCHMARK.md) — hardware measurement template.
+- [Qwen correctness investigation](QWEN-CORRECTNESS.md) — RoPE fixes and verification.
 - [Model notes](models/README.md) — expected TinyStories file and checksum.
 
 ## Requirements

@@ -65,7 +65,10 @@ The original Qwen2.5-Coder-1.5B output repeated token `bbe`. Two RoPE bugs were 
 2. Qwen2 uses half-split (NeoX) rotation, while the kernel used interleaved
    pairs. Qwen2 now selects the NeoX path.
 
-Retest Qwen 1.5B and Llama 8B after pulling these fixes.
+Qwen 0.5B now returns `2+2 equals 4.`. Qwen 1.5B single-token forward and
+two-token prefill match Python, but `ask` still repeats `bbe`; see
+[QWEN-CORRECTNESS.md](QWEN-CORRECTNESS.md) for the remaining investigation.
+Retest Llama 8B after pulling these fixes.
 
 ## Hardware test commands
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Document the Qwen correctness investigation, including verified Q4_K/Q6_K/Q6 token rows, layer 0/1/27 matches, two-token prefill equivalence, the Qwen 0.5B `2+2 equals 4.` result, and the remaining Qwen 1.5B `ask` issue in `QWEN-CORRECTNESS.md`.
+
 - Add the Qwen2 half-split (NeoX) RoPE convention. Qwen2/Qwen2.5 now use NeoX; Llama keeps the existing interleaved path.
 - Qwen2.5-Coder-0.5B Q4_K_M with NeoX: `ask "what is 2+2?" 8` -> `2+2 equals 4.` (prefill 324.70 s, answer 83.22 s under QEMU).
 

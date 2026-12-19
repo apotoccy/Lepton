@@ -23,7 +23,8 @@ x86-64 native Lepton, then measure whether bare-metal execution can outperform
 or complement a tuned Linux + llama.cpp stack.
 
 See [MODERN-PLATFORM-RECOMMENDATION.md](MODERN-PLATFORM-RECOMMENDATION.md) for
-the full strategy.
+the full strategy and [QWEN-CORRECTNESS.md](QWEN-CORRECTNESS.md) for the Qwen
+correctness investigation.
 
 ## Current architecture
 
@@ -146,6 +147,15 @@ uses the boot-derived heap fallback.
   generated with the wrong RoPE convention.
 - Commit: `1322845`.
 
+### Qwen correctness verification
+
+- Q4_K, Q6_K, token embedding, first-layer and layer-1 outputs, layer-27 final
+  hidden state, and two-token prefill were verified against Python.
+- Qwen 0.5B `ask` now returns `2+2 equals 4.`
+- Qwen 1.5B `ask` still repeats `bbe`; the remaining suspect is the 37-token
+  prompt/multi-token attention/output/generation path.
+- Full record: [QWEN-CORRECTNESS.md](QWEN-CORRECTNESS.md).
+
 ### Session 57 — Stage 1 benchmark (in progress)
 
 - Added `STAGE1-BENCHMARK.md` with Qwen/Llama measurement tables and commands.
@@ -241,8 +251,10 @@ UEFI fwdpos -> 28
   ~4.92 GB; full load has not completed under QEMU, so verify it on Ryzen.
 - FAT32 still cannot hold a >4 GB GGUF file; use the raw partition.
 - Q4_K_M works; Qwen2 is the quick verified test path.
-- Qwen 0.5B now answers `2+2 equals 4.` after the NeoX RoPE fix; Qwen 1.5B
-  and Llama 8B need retesting. Hardware measurements are pending.
+- Qwen 0.5B now answers `2+2 equals 4.` after the NeoX RoPE fix. Qwen 1.5B
+  single-token forward, layer 0/1, layer 27, and two-token prefill match Python,
+  but `ask` still repeats `bbe`. See [QWEN-CORRECTNESS.md](QWEN-CORRECTNESS.md).
+  Hardware measurements for Llama 8B and benchmark numbers are pending.
 - Current verified test models are SmolLM2 Q4_0, SmolLM2 Q4_K_M, and
   Qwen2.5-Coder-0.5B Q4_K_M after the RoPE fix. Qwen 1.5B and Llama 3.1 8B
   need retesting at 4K after the fix; Llama remains the real 8B target.
