@@ -51,6 +51,7 @@ RAW_MODEL          ?= $(UEFI_MODEL)
 RAW_MODEL_IMG      := $(UEFI64_OUT)/raw-model.img
 RAW_DISK           := $(UEFI64_OUT)/raw-disk.img
 RAW_MEMORY         ?= 8192
+RAW_MODEL_STAMP    := $(UEFI64_OUT)/raw-model.path
 UEFI64_ESP    := $(UEFI64_OUT)/esp.img
 UEFI64_DISK   := $(UEFI64_OUT)/disk.img
 QEMU64        ?= qemu-system-x86_64
@@ -249,7 +250,16 @@ run-uefi64-native: $(UEFI64_NATIVE_DISK)
 	    -serial stdio -display none -no-reboot -m 1024
 
 
-$(RAW_MODEL_IMG): $(RAW_MODEL) tools/make_raw_model.py
+.PHONY: FORCE
+FORCE:
+
+$(RAW_MODEL_STAMP): FORCE
+	@mkdir -p $(UEFI64_OUT)
+	@printf '%s\n' '$(RAW_MODEL)' > $@.tmp
+	@cmp -s $@.tmp $@ || mv $@.tmp $@
+	@rm -f $@.tmp
+
+$(RAW_MODEL_IMG): $(RAW_MODEL) $(RAW_MODEL_STAMP) tools/make_raw_model.py
 	@mkdir -p $(UEFI64_OUT)
 	python3 tools/make_raw_model.py $(RAW_MODEL) $@
 
@@ -269,8 +279,9 @@ $(RAW_DISK): $(UEFI64_NATIVE) $(RAW_MODEL_IMG)
 
 raw-model-disk: $(RAW_DISK)
 
-run-raw-model: $(RAW_DISK)
-	$(QEMU64) -bios $(OVMF) -drive format=raw,file=$(RAW_DISK) \\
+run-raw-model:
+	@test -f $(RAW_DISK) || { echo "missing $(RAW_DISK); run: make raw-model-disk RAW_MODEL=..."; exit 1; }
+	$(QEMU64) -bios $(OVMF) -drive format=raw,file=$(RAW_DISK) \
 	    -serial stdio -display none -no-reboot -m $(RAW_MEMORY)
 
 $(UEFI64_SHELL_OBJ): kernel/arch/uefi64/shell.c kernel/arch/uefi64/uefi.h kernel/arch/uefi64/font8x16.h
@@ -474,25 +485,6 @@ run-kernel: check-m32 $(KERNEL_ELF) $(KERNEL_TEST_MODULE)
 	    -serial mon:stdio -display none -no-reboot
 
 run-iso: check-m32 $(KERNEL_ISO)
-
-$(S9_ISO): check-m32 $(KERNEL_ELF) $(S9_MODEL)
-	@mkdir -p $(KERNEL_OUT)/s9/boot/grub
-	cp $(KERNEL_ELF) $(KERNEL_OUT)/s9/boot/kernel.elf
-	cp $(S9_MODEL) $(KERNEL_OUT)/s9/boot/model.gguf
-	printf 'set timeout=0\nset default=0\nmenuentry "Lepton OS" {\n' \
-	    > $(KERNEL_OUT)/s9/boot/grub/grub.cfg
-	printf '  multiboot /boot/kernel.elf\n' \
-	    >> $(KERNEL_OUT)/s9/boot/grub/grub.cfg
-	printf '  module /boot/model.gguf\n  boot\n}\n' \
-	    >> $(KERNEL_OUT)/s9/boot/grub/grub.cfg
-	grub-mkrescue -o $@ $(KERNEL_OUT)/s9
-	@echo "s9 iso: $@"
-
-iso-s9: check-m32 $(S9_ISO)
-
-run-iso-s9: check-m32 $(S9_ISO)
-	$(QEMU) -cdrom $(S9_ISO) -serial stdio -display none -no-reboot -boot d
-
 
 # ---------------------------------------------------------------------------
 #  Tests

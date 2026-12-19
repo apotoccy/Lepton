@@ -49,7 +49,7 @@ make iso-s9            # BIOS-only USB ISO for the S9 (SmolLM2)
 make iso-hybrid        # BIOS32 + UEFI64 hybrid ISO for UEFI/Ryzen
 make uefi64-native     # optional ExitBootServices native mode
 make raw-model-disk    # GPT disk with a raw LPRAWMOD model partition
-make run-raw-model     # native UEFI from the raw model partition
+make run-raw-model     # boot the existing raw disk (does not rebuild it)
 make run-uefi64-native # native mode under OVMF (serial input)
 ```
 
