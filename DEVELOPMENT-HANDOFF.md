@@ -8,7 +8,7 @@ modern-platform upgrade. Keep it current after every development session.
 - Branch: `main`
 - Last tag: `v0.5.0` at `e17d79d`
 - Latest completed session: **56 — 4K context**
-- Latest commit at handoff: `b87a145`
+- Latest commit at handoff: `f805542`
 - `main` is ahead of `origin/main`; run `git status` for the current delta.
 
 The S9 BIOS32 path is frozen as the legacy target. Modern development targets
@@ -150,6 +150,8 @@ make run-raw-model RAW_MEMORY=12288
 ```
 
 `RAW_MEMORY` must cover model + 512 MB heap + 2 GB KV + firmware overhead.
+`run-raw-model` boots the existing disk without rebuilding it. Re-run
+`raw-model-disk RAW_MODEL=...` to switch models.
 
 ## Explicit non-goals for Stage 1
 
