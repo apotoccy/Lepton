@@ -7,13 +7,13 @@ modern-platform upgrade. Keep it current after every development session.
 
 - Branch: `main`
 - Last tag: `v0.5.0` at `e17d79d`
-- Latest completed session: **54 — raw-partition model loader**
-- Latest commit at handoff: `8bae7d3`
-- `main` is ahead of `origin/main` by three commits at the time of writing.
+- Latest completed session: **55 — Q4_K_M and Qwen2 support**
+- Latest commit at handoff: `36ada9a`
+- `main` is ahead of `origin/main`; run `git status` for the current delta.
 
 The S9 BIOS32 path is frozen as the legacy target. Modern development targets
-the Ryzen/x86-64 UEFI native path. The latest session added a raw model
-partition path for models larger than FAT32's 4 GB file limit.
+the Ryzen/x86-64 UEFI native path. Raw-partition loading and Q4_K_M K-quant
+support are in place; Qwen2.5-Coder-1.5B Q4_K_M is the quick test model.
 
 ## Modern-platform goal
 
@@ -35,8 +35,10 @@ the full strategy.
   `kernel/arch/uefi64/shell.c`.
 - Native UEFI mode: model load, `ExitBootServices`, exception IDT, PIC/PIT
   100 Hz timer, serial input, TSC/native timer, PS/2 polling.
-- Current UEFI model path: raw `LPRAWMOD` partition first, then ESP fallback;
-  both are used with SmolLM2 Q4_0. A 5 GB model has not yet been loaded.
+- Current UEFI model path: raw `LPRAWMOD` partition first, then ESP fallback.
+  Qwen2.5-Coder-1.5B Q4_K_M (~941 MB) loads and returns a `fwdpos` token.
+  Llama 3.1 8B Q4_K_M is present and complete, but its full 4.9 GB load was
+  not completed under slow QEMU; test it on the Ryzen.
 
 The platform address ABI is 64-bit:
 
@@ -52,7 +54,7 @@ The UEFI model loader now allocates three page-backed regions:
 
 ```text
 model: file size, up to 15 GB, allocated with AllocateAnyPages
-heap:  256 MB
+heap:  512 MB
 KV:    2 GB
 ```
 
@@ -92,22 +94,21 @@ uses the boot-derived heap fallback.
 - **Not yet verified with a real >4 GB GGUF**, or with a 5 GB Llama model.
 - Commit: `8bae7d3`.
 
+### Session 55 — Q4_K_M and Qwen2 support
+
+- Unlocked Q4_K/Q5_K/Q6_K and Q5_0/Q5_1 quantized tensor types.
+- Added Qwen2 architecture and QKV attention biases.
+- Raised the UEFI workspace heap to 512 MB and made the config budget
+  platform-aware.
+- Qwen2.5-Coder-1.5B Q4_K_M config reports `supported`; `fwdpos 0 1` returns
+  token 64073 (`bbe`).
+- K-quant fixtures still pass: Q4_K sum=928/dot=-20.5, Q5_K sum=128/dot=-3,
+  Q6_K sum=-3968/dot=93.
+- Llama 3.1 8B config path is supported, but full 4.9 GB loading and inference
+  remain to be measured on the Ryzen.
+- Commit: `36ada9a`.
+
 ## Stage 1 remaining sessions
-
-### Session 54 — raw-partition model loader
-
-- Define a raw model header (magic, model size, data offset).
-- Locate a raw partition through UEFI Block I/O.
-- Read a >4 GB GGUF without FAT32.
-- Keep the ESP path for small models.
-- Add a build target for a raw-model test disk.
-- Verify with the current small model and, when available, a 5 GB model.
-
-### Session 55 — Q4_K_M and Llama 3.1 8B
-
-- Fix mixed K-quant support: Q4_K_M first, then Q5_K/Q6_K.
-- Add Llama 3.1 8B architecture/config/layout support.
-- Load and run `fwdpos` and a short greedy completion.
 
 ### Session 56 — 4K context and 8B QA
 
@@ -143,7 +144,7 @@ make raw-model-disk RAW_MODEL=/path/to/llama-3.1-8b-q4_k_m.gguf
 make run-raw-model RAW_MEMORY=12288
 ```
 
-`RAW_MEMORY` must cover model + 256 MB heap + 2 GB KV + firmware overhead.
+`RAW_MEMORY` must cover model + 512 MB heap + 2 GB KV + firmware overhead.
 
 ## Explicit non-goals for Stage 1
 
@@ -203,11 +204,15 @@ UEFI fwdpos -> 28
 
 ## Current known limitations
 
-- Raw-partition loading is implemented, but no real >4 GB GGUF has been loaded
-  yet. The 5 GB path is ready for a real model.
+- Raw-partition loading is implemented. The complete Llama 3.1 8B file is
+  ~4.92 GB; full load has not completed under QEMU, so verify it on Ryzen.
 - FAT32 still cannot hold a >4 GB GGUF file; use the raw partition.
-- Current model is SmolLM2-135M Q4_0, not a large model.
-- `make raw-model-disk` currently creates a ~190 MB test image with SmolLM2.
+- Q4_K_M works; Qwen2 is the quick verified test path.
+- Qwen fwdpos was verified; long Qwen `ask`/prefill was not.
+- Current verified test models are SmolLM2 Q4_0, SmolLM2 Q4_K_M, and
+  Qwen2.5-Coder-1.5B Q4_K_M; Llama 3.1 8B remains the real 8B target.
+- `make raw-model-disk` creates a ~190 MB test image with SmolLM2 by default;
+  use `RAW_MODEL=` for Qwen or Llama.
 - Mixed K-quant models (Q4_K_M etc.) are still refused.
 - Context is still capped at 256 positions.
 - KV region is fixed at 2 GB.
