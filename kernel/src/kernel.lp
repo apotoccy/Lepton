@@ -28,6 +28,10 @@ extern fn lp_sample(logits: ptr[f32], n: i32, temperature: f32, top_k: i32) -> u
 extern fn lp_rand_seed(s: u32) -> void;
 extern fn lp_plat_module_end(idx: u32) -> u64;
 extern fn lp_plat_memory_end() -> u64;
+extern fn lp_plat_heap_start() -> u64;
+extern fn lp_plat_heap_size() -> u64;
+extern fn lp_plat_kv_start() -> u64;
+extern fn lp_plat_kv_size() -> u64;
 extern fn lp_alloc_init(start: ptr[u8], size: u64) -> void;
 extern fn lp_alloc_bytes(n: i64) -> ptr[u8];
 extern fn lp_plat_reboot() -> void;
@@ -2056,27 +2060,35 @@ fn main() {
 
     /* Place the heap 1 MB after the loaded model and bound it by the
        Multiboot memory map. Cap at 64 MB; require at least 8 MB. */
-    var heap_addr: u64 = 16777216 as u64;
-    if (lp_plat_module_count() > 0 as u32) {
-        heap_addr = lp_plat_module_end(0 as u32) + 1048576 as u64;
-    }
-    heap_addr = (heap_addr + 4095 as u64) & 0xFFFFF000 as u64;
-    var ram_end = lp_plat_memory_end();
-    if (ram_end == 0 as u64) {
-        ram_end = 134217728 as u64;   /* conservative fallback */
-    }
-    var heap_end = ram_end - 1048576 as u64;   /* reserve 1 MB */
-    if (heap_end <= heap_addr || heap_end - heap_addr < 8388608 as u64) {
-        println("FATAL: not enough RAM for the kernel heap");
-        println("  need at least 8 MB after the loaded module");
-        while (true) { lp_plat_halt(); }
-    }
-    var heap_size = heap_end - heap_addr;
-    if (heap_size > 67108864 as u64) {
-        heap_size = 67108864 as u64;   /* 64 MB cap */
+    var heap_addr: u64 = lp_plat_heap_start();
+    var heap_size: u64 = lp_plat_heap_size();
+    var platform_heap: i32 = 0;
+    if (heap_addr != 0 as u64 && heap_size >= 8388608 as u64) {
+        platform_heap = 1;
+    } else {
+        heap_addr = 16777216 as u64;
+        if (lp_plat_module_count() > 0 as u32) {
+            heap_addr = lp_plat_module_end(0 as u32) + 1048576 as u64;
+        }
+        heap_addr = (heap_addr + 4095 as u64) & 0xFFFFF000 as u64;
+        let ram_end = lp_plat_memory_end();
+        var heap_end = ram_end - 1048576 as u64;
+        if (ram_end == 0 as u64) { heap_end = 134217728 as u64 - 1048576 as u64; }
+        if (heap_end <= heap_addr || heap_end - heap_addr < 8388608 as u64) {
+            println("FATAL: not enough RAM for the kernel heap");
+            while (true) { lp_plat_halt(); }
+        }
+        heap_size = heap_end - heap_addr;
+        if (heap_size > 67108864 as u64) { heap_size = 67108864 as u64; }
     }
     lp_alloc_init(heap_addr as ptr[u8], heap_size);
-    println("[0] Heap: {heap_size} bytes at {heap_addr} (RAM end {ram_end})");
+    println("[0] Heap: {heap_size} bytes at {heap_addr} (platform {platform_heap})");
+    if (lp_plat_module_count() > 0 as u32) {
+        println("    model at {lp_plat_module_start(0 as u32)} bytes {lp_plat_module_size(0 as u32)}");
+    }
+    if (lp_plat_kv_start() != 0 as u64) {
+        println("    kv at {lp_plat_kv_start()} bytes {lp_plat_kv_size()}");
+    }
 
     println("Lepton OS kernel");
     println("");
@@ -2243,8 +2255,18 @@ fn main() {
     let activation_buf = alloc_or_panic(act_floats * 4) as ptr[f32];
     let kv_floats = active_cfg.n_layer * active_cfg.max_seq
                   * (active_cfg.n_head_kv * active_cfg.head_dim);
-    let kv_k_buf = alloc_or_panic(kv_floats * 4) as ptr[f32];
-    let kv_v_buf = alloc_or_panic(kv_floats * 4) as ptr[f32];
+    let kv_bytes = kv_floats * 4;
+    let kv_region = lp_plat_kv_start();
+    let kv_region_size = lp_plat_kv_size();
+    var kv_k_buf: ptr[f32] = 0 as ptr[f32];
+    var kv_v_buf: ptr[f32] = 0 as ptr[f32];
+    if (kv_region != 0 as u64 && kv_region_size >= (kv_bytes * 2) as u64) {
+        kv_k_buf = kv_region as ptr[f32];
+        kv_v_buf = (kv_region + kv_bytes as u64) as ptr[f32];
+    } else {
+        kv_k_buf = alloc_or_panic(kv_bytes) as ptr[f32];
+        kv_v_buf = alloc_or_panic(kv_bytes) as ptr[f32];
+    }
     let rope_len = active_cfg.head_dim / 2;
     let rope_freqs = alloc_or_panic(rope_len * 8) as ptr[f64];
     let logits_buf = alloc_or_panic(active_cfg.vocab_size * 4) as ptr[f32];

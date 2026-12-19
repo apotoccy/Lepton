@@ -38,6 +38,10 @@ uint64_t lp_plat_module_start(uint32_t idx);
 uint64_t lp_plat_module_size(uint32_t idx);
 uint64_t lp_plat_module_end(uint32_t idx);
 uint64_t lp_plat_memory_end(void);
+uint64_t lp_plat_heap_start(void);
+uint64_t lp_plat_heap_size(void);
+uint64_t lp_plat_kv_start(void);
+uint64_t lp_plat_kv_size(void);
 void lp_plat_reboot(void);
 void lp_plat_poweroff(void);
 

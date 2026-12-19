@@ -44,5 +44,9 @@ uint64_t lp_plat_module_start(uint32_t idx) { return (uint64_t)mb_module_start(i
 uint64_t lp_plat_module_size(uint32_t idx) { return (uint64_t)mb_module_size(idx); }
 uint64_t lp_plat_module_end(uint32_t idx) { return (uint64_t)mb_module_end(idx); }
 uint64_t lp_plat_memory_end(void) { return (uint64_t)mb_memory_end(); }
+uint64_t lp_plat_heap_start(void) { return 0; }
+uint64_t lp_plat_heap_size(void) { return 0; }
+uint64_t lp_plat_kv_start(void) { return 0; }
+uint64_t lp_plat_kv_size(void) { return 0; }
 void lp_plat_reboot(void) { lp_reboot(); }
 void lp_plat_poweroff(void) { lp_poweroff(); }

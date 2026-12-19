@@ -58,6 +58,16 @@ available, calls `ExitBootServices`, installs an exception IDT, remaps the
 PIC, and runs a 100 Hz PIT timer interrupt. It uses direct GOP output,
 interrupt-driven ticks, and serial input.
 
+The UEFI model loader now allocates three separate page-backed regions:
+
+- model: file size, up to 15 GB;
+- workspace: 256 MB;
+- KV cache: 2 GB.
+
+These use `AllocatePages(AllocateAnyPages)`, so the model/workspace may be
+placed above 4 GB. The kernel receives their addresses through the platform
+contract; the 2 GB KV region covers the current 4K context target, not 8K.
+
 Native OVMF results after `-O2`:
 
 ```text

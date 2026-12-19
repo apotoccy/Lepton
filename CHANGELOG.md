@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Replace the low 160 MB UEFI pool with separate page-backed model, 256 MB workspace, and 2 GB KV regions. The model may be allocated above 4 GB; the BIOS32 fallback still uses the boot heap.
+
 - Widen module, memory, and heap size APIs to 64-bit across BIOS32, UEFI64, and the kernel runtime; remove 64-bit pointer-truncation warnings from the shared core.
 
 - Add `iso-s9`, a BIOS-only USB-bootable image with SmolLM2 for the S9.

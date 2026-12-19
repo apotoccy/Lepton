@@ -446,8 +446,12 @@ void vga_cursor_right(void) { }
 void vga_clear(void) { con_clear(); }
 
 /* ---- Lepton platform contract ------------------------------------------ */
-static UINT8 *low_base;
-static UINTN low_size, model_size;
+static UINT8 *model_base;
+static UINTN model_size;
+static UINT8 *heap_base;
+static UINTN heap_size;
+static UINT8 *kv_base;
+static UINTN kv_size;
 static UINT32 platform_ticks;
 
 static UINT32 time_ms(void) {
@@ -503,26 +507,38 @@ static EFI_STATUS open_model(EFI_FILE_PROTOCOL **out, UINT64 *size) {
     return 0;
 }
 
+static EFI_STATUS alloc_pages_any(UINTN bytes, UINT64 *out) {
+    UINTN pages = (bytes + 4095) / 4096;
+    EFI_PHYSICAL_ADDRESS addr = 0;
+    EFI_STATUS s = ST->BootServices->AllocatePages(0, 2, pages, &addr);
+    if (s & EFI_ERROR_MASK) return s;
+    *out = (UINT64)addr;
+    return 0;
+}
+
 static EFI_STATUS model_setup(void) {
     EFI_FILE_PROTOCOL *file = 0;
     UINT64 fsize = 0;
-    UINTN want;
-    void *pool = 0;
+    UINT64 model_addr, heap_addr, kv_addr;
     EFI_STATUS s;
     s = open_model(&file, &fsize);
     if (s & EFI_ERROR_MASK) return s;
-    if (fsize == 0 || fsize > 256ULL * 1024 * 1024) { file->Close(file); return 1; }
+    if (fsize == 0 || fsize > 15ULL * 1024 * 1024 * 1024) { file->Close(file); return 1; }
     model_size = (UINTN)fsize;
-    want = ((UINTN)fsize + 66ULL * 1024 * 1024 + 0xFFFFF) & ~(UINTN)0xFFFFF;
-    s = ST->BootServices->AllocatePool(4, want, &pool);
-    if ((s & EFI_ERROR_MASK) || !pool) { file->Close(file); return 1; }
-    low_base = (UINT8 *)pool;
-    low_size = want;
+    heap_size = 256ULL * 1024 * 1024;
+    kv_size = 2ULL * 1024 * 1024 * 1024;
+    s = alloc_pages_any(model_size, &model_addr);
+    if (!(s & EFI_ERROR_MASK)) s = alloc_pages_any(heap_size, &heap_addr);
+    if (!(s & EFI_ERROR_MASK)) s = alloc_pages_any(kv_size, &kv_addr);
+    if (s & EFI_ERROR_MASK) { file->Close(file); return 1; }
+    model_base = (UINT8 *)(UINTN)model_addr;
+    heap_base = (UINT8 *)(UINTN)heap_addr;
+    kv_base = (UINT8 *)(UINTN)kv_addr;
     UINTN got = (UINTN)fsize;
-    s = file->Read(file, &got, low_base);
+    s = file->Read(file, &got, model_base);
     file->Close(file);
     if ((s & EFI_ERROR_MASK) || got != model_size) return 1;
-    return (UINTN)low_base + low_size < 0xFFFFFFFFULL ? 0 : 1;
+    return 0;
 }
 
 #endif
@@ -569,7 +585,7 @@ void lp_plat_page_up(void) { }
 void lp_plat_page_down(void) { }
 UINT32 lp_plat_module_count(void) {
 #ifdef UEFI_KERNEL
-    return low_base ? 1 : 0;
+    return model_base ? 1 : 0;
 #else
     return 0;
 #endif
@@ -577,7 +593,7 @@ UINT32 lp_plat_module_count(void) {
 UINT64 lp_plat_module_start(uint32_t idx) {
 #ifdef UEFI_KERNEL
     (void)idx;
-    return (UINT64)(UINTN)low_base;
+    return (UINT64)(UINTN)model_base;
 #else
     (void)idx; return 0;
 #endif
@@ -593,14 +609,42 @@ UINT64 lp_plat_module_size(uint32_t idx) {
 UINT64 lp_plat_module_end(uint32_t idx) {
 #ifdef UEFI_KERNEL
     (void)idx;
-    return (UINT64)((UINTN)low_base + model_size);
+    return (UINT64)((UINTN)model_base + model_size);
 #else
     (void)idx; return 0;
 #endif
 }
 UINT64 lp_plat_memory_end(void) {
 #ifdef UEFI_KERNEL
-    return (UINT64)((UINTN)low_base + low_size);
+    return (UINT64)((UINTN)model_base + model_size + heap_size + kv_size);
+#else
+    return 0;
+#endif
+}
+uint64_t lp_plat_heap_start(void) {
+#ifdef UEFI_KERNEL
+    return (UINT64)(UINTN)heap_base;
+#else
+    return 0;
+#endif
+}
+uint64_t lp_plat_heap_size(void) {
+#ifdef UEFI_KERNEL
+    return (UINT64)heap_size;
+#else
+    return 0;
+#endif
+}
+uint64_t lp_plat_kv_start(void) {
+#ifdef UEFI_KERNEL
+    return (UINT64)(UINTN)kv_base;
+#else
+    return 0;
+#endif
+}
+uint64_t lp_plat_kv_size(void) {
+#ifdef UEFI_KERNEL
+    return (UINT64)kv_size;
 #else
     return 0;
 #endif
