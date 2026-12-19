@@ -154,6 +154,7 @@ native `ask`/`chat`; PS/2 is not reliable yet.
 - [Technical specification](LEPTONSPEC.md) — compiler, runtime, OS, and
   inference design.
 - [Roadmap](ROADMAP.md) — status, history, and next work.
+- [Stage 1 benchmark report](STAGE1-BENCHMARK.md) — hardware measurement template.
 - [Model notes](models/README.md) — expected TinyStories file and checksum.
 
 ## Requirements

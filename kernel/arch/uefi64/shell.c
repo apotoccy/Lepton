@@ -581,6 +581,8 @@ static EFI_STATUS raw_model_setup(void) {
         if (rh->data_offset > media_bytes ||
             rh->model_size > media_bytes - rh->data_offset) continue;
         if (alloc_model_regions(rh->model_size) != 0) { fp(handles); return 1; }
+        serial_puts("Loading raw model");
+        con_puts("Loading raw model");
         UINT64 lba = rh->data_offset / m->BlockSize;
         UINT64 remaining = rh->model_size;
         UINT8 *dest = model_base;
@@ -594,7 +596,10 @@ static EFI_STATUS raw_model_setup(void) {
             remaining -= done;
             lba += want / m->BlockSize;
             dest += want;
+            if (remaining != 0) { serial_puts("."); con_puts("."); }
         }
+        serial_puts("\r\n");
+        con_puts("\r\n");
         fp(handles);
         return 0;
     }
@@ -608,6 +613,8 @@ static EFI_STATUS model_setup(void) {
     if (s != EFI_NOT_FOUND) return s;
     EFI_FILE_PROTOCOL *file = 0;
     UINT64 fsize = 0;
+    serial_puts("Loading ESP model\r\n");
+    con_puts("Loading ESP model\r\n");
     s = open_model(&file, &fsize);
     if (s & EFI_ERROR_MASK) return s;
     if (alloc_model_regions(fsize) != 0) { file->Close(file); return 1; }

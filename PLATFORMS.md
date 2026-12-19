@@ -61,7 +61,8 @@ interrupt-driven ticks, and serial input.
 The UEFI model loader prefers a raw model partition when one is present;
 otherwise it falls back to the ESP. A raw model partition starts with a 4 KiB
 `LPRAWMOD` header (model size, data offset, version) followed by the GGUF, and
-is read through UEFI Block I/O. This bypasses FAT32's 4 GB file limit.
+is read through UEFI Block I/O. This bypasses FAT32's 4 GB file limit. The
+loader prints a dot per 64 MB chunk while reading.
 
 The UEFI model loader allocates three separate page-backed regions:
 

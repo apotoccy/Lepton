@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show raw-model loading progress (one dot per 64 MB chunk) and add the Stage 1 benchmark report at `STAGE1-BENCHMARK.md`.
+
 - Raise the context cap from 256 to 4096 positions.
 - Split workspace and KV budgets: UEFI uses a 512 MB workspace and separate 2 GB KV region; BIOS32 keeps the combined 60 MB fallback.
 - Qwen2.5-Coder-1.5B Q4_K_M reports `max_seq = 4096`, `inference = supported`, and still returns token 64073 from `fwdpos 0 1`.
