@@ -985,6 +985,33 @@ fn rope_apply(x: ptr[f32], pos: i64, freqs: ptr[f64],
     }
 }
 
+/* Qwen2 uses half-split (NeoX) rotary embeddings. */
+fn rope_apply_neox(x: ptr[f32], pos: i64, freqs: ptr[f64],
+                   n_head: i64, head_dim: i64) -> void {
+    let half = head_dim / 2;
+    for h in 0..n_head {
+        let base = h * head_dim;
+        for i in 0..half {
+            let angle: f64 = (pos as f64) * freqs[i];
+            let c = cos(angle);
+            let s = sin(angle);
+            let a = x[base + i] as f64;
+            let b = x[base + half + i] as f64;
+            x[base + i]        = (a * c - b * s) as f32;
+            x[base + half + i] = (b * c + a * s) as f32;
+        }
+    }
+}
+
+fn rope_apply_arch(x: ptr[f32], pos: i64, freqs: ptr[f64],
+                   n_head: i64, head_dim: i64, arch: str) -> void {
+    if (arch == "qwen2") {
+        rope_apply_neox(x, pos, freqs, n_head, head_dim);
+    } else {
+        rope_apply(x, pos, freqs, n_head, head_dim);
+    }
+}
+
 /* Normalize a score vector to probabilities in place. */
 fn softmax_inplace(x: ptr[f32], n: i64) -> void {
     var maxv: f32 = x[0];
@@ -1112,8 +1139,8 @@ fn forward_token_at_pos(model: ptr[u8], cfg: ModelConfig,
                              "blk.{layer}.attn_v.bias", v_buf, kv_dim, wbuf)) { return false; }
 
         /* RoPE (identity at pos=0) */
-        rope_apply(q_buf, pos, freqs, n_head, head_dim);
-        rope_apply(k_buf, pos, freqs, n_head_kv, head_dim);
+        rope_apply_arch(q_buf, pos, freqs, n_head, head_dim, cfg.architecture);
+        rope_apply_arch(k_buf, pos, freqs, n_head_kv, head_dim, cfg.architecture);
 
         /* Cache K, V at [layer][pos] */
         let cache_base = (layer * max_seq + pos) * kv_dim;
@@ -1299,8 +1326,8 @@ fn prefill_tokens(model: ptr[u8], cfg: ModelConfig,
             if (!add_bias_tensor(model, data_start,
                                  "blk.{layer}.attn_v.bias", v, kv_dim, wbuf)) { return false; }
             let pos = start_pos + t;
-            rope_apply(q, pos, freqs, n_head, head_dim);
-            rope_apply(k, pos, freqs, n_head_kv, head_dim);
+            rope_apply_arch(q, pos, freqs, n_head, head_dim, cfg.architecture);
+            rope_apply_arch(k, pos, freqs, n_head_kv, head_dim, cfg.architecture);
             let cache_base = (layer * max_seq + pos) * kv_dim;
             for i in 0..kv_dim {
                 kv_k[cache_base + i] = k[i];

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add the Qwen2 half-split (NeoX) RoPE convention. Qwen2/Qwen2.5 now use NeoX; Llama keeps the existing interleaved path.
+- Qwen2.5-Coder-0.5B Q4_K_M with NeoX: `ask "what is 2+2?" 8` -> `2+2 equals 4.` (prefill 324.70 s, answer 83.22 s under QEMU).
+
 - Fix RoPE base handling: `build_rope_freqs` now computes `ln(base)` instead of choosing between ln(10000) and ln(100000). This fixes Qwen's `rope_base=1,000,000` (and Llama 3.1's 500,000).
 - Qwen2.5-Coder-0.5B Q4_K_M after the fix: `fwdpos 0 1` returns token 1820 (`Path`); QEMU `ask` completes (prefill 312.83 s, answer 82.23 s) with coherent but non-arithmetic output (`I'm sorry, but I'm not`).
 

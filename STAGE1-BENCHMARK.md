@@ -37,12 +37,12 @@ Qwen2.5-Coder-1.5B-Instruct-Q4_K_M (pre-RoPE-fix result; invalid for quality)
   bench 1:       37680 ms/token
   ask:           repeated bbe — before RoPE base fix
 
-Qwen2.5-Coder-0.5B-Instruct-Q4_K_M (post-RoPE-fix)
+Qwen2.5-Coder-0.5B-Instruct-Q4_K_M (after NeoX RoPE fix)
   config:        arch=qwen2, max_seq=4096, inference=supported
   fwdpos 0 1:    1820 ('Path')
-  bench 1:       11420 ms/token
-  ask:           prefill 312830 ms, answer 82230 ms
-  output:        I'm sorry, but I'm not
+  bench 1:       11120 ms/token
+  ask:           prefill 324700 ms, answer 83220 ms
+  output:        2+2 equals 4.
 
 SmolLM2-135M-Instruct Q4_0
   native bench 1: 2140 ms/token
@@ -58,10 +58,14 @@ QEMU TCG is not representative of native Ryzen throughput.
 
 ## Correctness note
 
-The original Qwen2.5-Coder-1.5B output repeated token `bbe` because
-`build_rope_freqs` used `ln(100000)` for every base above 50000. Qwen uses
-`rope_base=1000000`; Llama 3.1 uses 500000. The RoPE base calculation is now
-`ln(base)`. Retest Qwen 1.5B and Llama 8B after pulling this fix.
+The original Qwen2.5-Coder-1.5B output repeated token `bbe`. Two RoPE bugs were found:
+
+1. `build_rope_freqs` used `ln(100000)` for every base above 50000; Qwen uses
+   `rope_base=1000000`. It now computes `ln(base)`.
+2. Qwen2 uses half-split (NeoX) rotation, while the kernel used interleaved
+   pairs. Qwen2 now selects the NeoX path.
+
+Retest Qwen 1.5B and Llama 8B after pulling these fixes.
 
 ## Hardware test commands
 
