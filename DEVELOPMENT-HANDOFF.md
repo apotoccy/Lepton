@@ -7,12 +7,13 @@ modern-platform upgrade. Keep it current after every development session.
 
 - Branch: `main`
 - Last tag: `v0.5.0` at `e17d79d`
-- Latest completed session: **53 — separate UEFI model/heap/KV page regions**
-- Latest commit at handoff: `02489d8`
+- Latest completed session: **54 — raw-partition model loader**
+- Latest commit at handoff: `8bae7d3`
 - `main` is ahead of `origin/main` by three commits at the time of writing.
 
 The S9 BIOS32 path is frozen as the legacy target. Modern development targets
-the Ryzen/x86-64 UEFI native path.
+the Ryzen/x86-64 UEFI native path. The latest session added a raw model
+partition path for models larger than FAT32's 4 GB file limit.
 
 ## Modern-platform goal
 
@@ -34,8 +35,8 @@ the full strategy.
   `kernel/arch/uefi64/shell.c`.
 - Native UEFI mode: model load, `ExitBootServices`, exception IDT, PIC/PIT
   100 Hz timer, serial input, TSC/native timer, PS/2 polling.
-- Current UEFI model path: SmolLM2 Q4_0 from the ESP (despite the larger
-  region support now being in place).
+- Current UEFI model path: raw `LPRAWMOD` partition first, then ESP fallback;
+  both are used with SmolLM2 Q4_0. A 5 GB model has not yet been loaded.
 
 The platform address ABI is 64-bit:
 
@@ -82,8 +83,14 @@ uses the boot-derived heap fallback.
 
 ### Session 54 — raw-partition model loader
 
-Next session. Goal: bypass FAT32's 4 GB file limit with a raw model partition
-read through UEFI Block I/O.
+- Added a 4 KiB `LPRAWMOD` header: magic, model size, data offset, version.
+- Scanned UEFI Block I/O handles for the header and read the model in 64 MB
+  chunks.
+- Added `tools/make_raw_model.py`, `raw-model-disk`, and `run-raw-model`.
+- Kept the ESP path as fallback.
+- Verified with SmolLM2 from a raw partition (the ESP contained no model).
+- **Not yet verified with a real >4 GB GGUF**, or with a 5 GB Llama model.
+- Commit: `8bae7d3`.
 
 ## Stage 1 remaining sessions
 
@@ -115,6 +122,29 @@ read through UEFI Block I/O.
 - Compare with Linux + llama.cpp on the same machine.
 - Record failures and decide Stage 2 (AVX2 + SMP + 8K + 14B/15 GB).
 
+## Raw model format and test disk
+
+```text
+offset 0      raw_model_header (4 KiB, magic "LPRAWMOD")
+offset 4096   GGUF bytes
+```
+
+The GPT test disk has a 100 MB ESP and a raw model partition. Build with:
+
+```bash
+make raw-model-disk
+make run-raw-model
+```
+
+For a real 5 GB model:
+
+```bash
+make raw-model-disk RAW_MODEL=/path/to/llama-3.1-8b-q4_k_m.gguf
+make run-raw-model RAW_MEMORY=12288
+```
+
+`RAW_MEMORY` must cover model + 256 MB heap + 2 GB KV + firmware overhead.
+
 ## Explicit non-goals for Stage 1
 
 - AVX2/AVX-512 optimization.
@@ -139,6 +169,7 @@ make uefi64-kernel
 make uefi64-native
 make build/uefi64/kernel-disk.img
 make build/uefi64/native-disk.img
+make raw-model-disk
 make iso-hybrid
 make iso-s9
 ```
@@ -172,9 +203,11 @@ UEFI fwdpos -> 28
 
 ## Current known limitations
 
-- Raw-partition model loading is the next missing piece; the ESP/FAT32 path
-  cannot hold a >4 GB GGUF file.
+- Raw-partition loading is implemented, but no real >4 GB GGUF has been loaded
+  yet. The 5 GB path is ready for a real model.
+- FAT32 still cannot hold a >4 GB GGUF file; use the raw partition.
 - Current model is SmolLM2-135M Q4_0, not a large model.
+- `make raw-model-disk` currently creates a ~190 MB test image with SmolLM2.
 - Mixed K-quant models (Q4_K_M etc.) are still refused.
 - Context is still capped at 256 positions.
 - KV region is fixed at 2 GB.
