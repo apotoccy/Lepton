@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fix RoPE base handling: `build_rope_freqs` now computes `ln(base)` instead of choosing between ln(10000) and ln(100000). This fixes Qwen's `rope_base=1,000,000` (and Llama 3.1's 500,000).
+- Qwen2.5-Coder-0.5B Q4_K_M after the fix: `fwdpos 0 1` returns token 1820 (`Path`); QEMU `ask` completes (prefill 312.83 s, answer 82.23 s) with coherent but non-arithmetic output (`I'm sorry, but I'm not`).
+
 - Show raw-model loading progress (one dot per 64 MB chunk) and add the Stage 1 benchmark report at `STAGE1-BENCHMARK.md`.
 
 - Raise the context cap from 256 to 4096 positions.

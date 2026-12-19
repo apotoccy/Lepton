@@ -31,11 +31,18 @@ Max context in KV: 4K for Qwen 1.5B and Llama 8B
 ## QEMU baseline already measured
 
 ```text
-Qwen2.5-Coder-1.5B-Instruct-Q4_K_M
+Qwen2.5-Coder-1.5B-Instruct-Q4_K_M (pre-RoPE-fix result; invalid for quality)
   config:        arch=qwen2, max_seq=4096, inference=supported
-  fwdpos 0 1:    64073 ('bbe')
+  fwdpos 0 1:    64073 ('bbe') — before RoPE base fix
   bench 1:       37680 ms/token
-  ask:           not completed under QEMU
+  ask:           repeated bbe — before RoPE base fix
+
+Qwen2.5-Coder-0.5B-Instruct-Q4_K_M (post-RoPE-fix)
+  config:        arch=qwen2, max_seq=4096, inference=supported
+  fwdpos 0 1:    1820 ('Path')
+  bench 1:       11420 ms/token
+  ask:           prefill 312830 ms, answer 82230 ms
+  output:        I'm sorry, but I'm not
 
 SmolLM2-135M-Instruct Q4_0
   native bench 1: 2140 ms/token
@@ -48,6 +55,13 @@ Q4_K/Q5_K/Q6_K fixtures
 ```
 
 QEMU TCG is not representative of native Ryzen throughput.
+
+## Correctness note
+
+The original Qwen2.5-Coder-1.5B output repeated token `bbe` because
+`build_rope_freqs` used `ln(100000)` for every base above 50000. Qwen uses
+`rope_base=1000000`; Llama 3.1 uses 500000. The RoPE base calculation is now
+`ln(base)`. Retest Qwen 1.5B and Llama 8B after pulling this fix.
 
 ## Hardware test commands
 
@@ -186,7 +200,7 @@ Stage 1 is complete when:
 
 ## Pending known issues
 
-- `rms_eps` prints as `0` for Qwen in the config command; expected about
+- `rms_eps` still prints as `0` for Qwen in the config command; expected about
   `1e-6`. Verify this if Qwen answers are poor.
 - PS/2 input is unreliable; serial input is the native test path.
 - APIC/SMP is not implemented; the timer uses PIC/PIT.

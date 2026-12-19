@@ -44,7 +44,8 @@ font, UEFI ConIn keyboard input, line editing/history, a 16 MB UEFI-backed
 heap, an RTC command, and `help`/`mem`/`config`/`clear`/`echo`/`quit`.
 
 The UEFI64 Lepton kernel links the shared kernel core with the UEFI platform.
-It supports Llama and Qwen2 configs, Q4_0/Q4_K/Q5_K/Q6_K weights, Qwen2 QKV
+RoPE frequencies use the actual configured base (Qwen 1e6, Llama 3.1 5e5). It
+supports Llama and Qwen2 configs, Q4_0/Q4_K/Q5_K/Q6_K weights, Qwen2 QKV
 biases, and the raw-partition loader. The Qwen2.5-Coder-1.5B Q4_K_M smoke test
 returns a token from `fwdpos 0 1`. Under OVMF, SmolLM2-135M-Instruct Q4_0 reports
 `fwdpos 0 1` as token 28 (`,`).

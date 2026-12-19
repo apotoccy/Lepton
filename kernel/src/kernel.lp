@@ -939,13 +939,26 @@ fn silu_f32(x: f32) -> f32 {
 }
 
 /* Build the RoPE inverse-frequency table for a head dimension and base. */
+/* Natural logarithm by binary search over exp(); accurate enough for RoPE. */
+fn ln_f64(x: f64) -> f64 {
+    if (x <= 1.0) { return 0.0; }
+    var lo: f64 = 0.0;
+    var hi: f64 = 20.0;
+    for i in 0..60 {
+        let mid = (lo + hi) / 2.0;
+        if (exp(mid) < x) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    return (lo + hi) / 2.0;
+}
+
 fn build_rope_freqs(freqs: ptr[f64], head_dim: i64,
                     base: f32) -> void {
     /* freqs[i] = base^(-2i/head_dim). */
-    var ln_base: f64 = 9.210340371976184;      /* ln(10000) */
-    if (base > 50000.0f) {
-        ln_base = 11.512925464970229;          /* ln(100000) */
-    }
+    let ln_base: f64 = ln_f64(base as f64);
     let half = head_dim / 2;
     for i in 0..half {
         let exponent: f64 = (0.0 - 2.0) * (i as f64) / (head_dim as f64) * ln_base;
