@@ -574,33 +574,33 @@ UINT32 lp_plat_module_count(void) {
     return 0;
 #endif
 }
-UINT32 lp_plat_module_start(uint32_t idx) {
+UINT64 lp_plat_module_start(uint32_t idx) {
 #ifdef UEFI_KERNEL
     (void)idx;
-    return (UINT32)(UINTN)low_base;
+    return (UINT64)(UINTN)low_base;
 #else
     (void)idx; return 0;
 #endif
 }
-UINT32 lp_plat_module_size(uint32_t idx) {
+UINT64 lp_plat_module_size(uint32_t idx) {
 #ifdef UEFI_KERNEL
     (void)idx;
-    return (UINT32)model_size;
+    return (UINT64)model_size;
 #else
     (void)idx; return 0;
 #endif
 }
-UINT32 lp_plat_module_end(uint32_t idx) {
+UINT64 lp_plat_module_end(uint32_t idx) {
 #ifdef UEFI_KERNEL
     (void)idx;
-    return (UINT32)((UINTN)low_base + model_size);
+    return (UINT64)((UINTN)low_base + model_size);
 #else
     (void)idx; return 0;
 #endif
 }
-UINT32 lp_plat_memory_end(void) {
+UINT64 lp_plat_memory_end(void) {
 #ifdef UEFI_KERNEL
-    return (UINT32)((UINTN)low_base + low_size);
+    return (UINT64)((UINTN)low_base + low_size);
 #else
     return 0;
 #endif

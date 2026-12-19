@@ -21,14 +21,14 @@ extern fn lp_plat_set_color(c: u8) -> void;
 extern fn lp_plat_page_up() -> void;
 extern fn lp_plat_page_down() -> void;
 extern fn lp_plat_module_count() -> u32;
-extern fn lp_plat_module_start(idx: u32) -> u32;
-extern fn lp_plat_module_size(idx: u32) -> u32;
+extern fn lp_plat_module_start(idx: u32) -> u64;
+extern fn lp_plat_module_size(idx: u32) -> u64;
 extern fn lp_argmax(logits: ptr[f32], n: i32) -> u32;
 extern fn lp_sample(logits: ptr[f32], n: i32, temperature: f32, top_k: i32) -> u32;
 extern fn lp_rand_seed(s: u32) -> void;
-extern fn lp_plat_module_end(idx: u32) -> u32;
-extern fn lp_plat_memory_end() -> u32;
-extern fn lp_alloc_init(start: ptr[u8], size: u32) -> void;
+extern fn lp_plat_module_end(idx: u32) -> u64;
+extern fn lp_plat_memory_end() -> u64;
+extern fn lp_alloc_init(start: ptr[u8], size: u64) -> void;
 extern fn lp_alloc_bytes(n: i64) -> ptr[u8];
 extern fn lp_plat_reboot() -> void;
 extern fn lp_plat_poweroff() -> void;
@@ -2056,24 +2056,24 @@ fn main() {
 
     /* Place the heap 1 MB after the loaded model and bound it by the
        Multiboot memory map. Cap at 64 MB; require at least 8 MB. */
-    var heap_addr: u32 = 16777216 as u32;
+    var heap_addr: u64 = 16777216 as u64;
     if (lp_plat_module_count() > 0 as u32) {
-        heap_addr = lp_plat_module_end(0 as u32) + 1048576 as u32;
+        heap_addr = lp_plat_module_end(0 as u32) + 1048576 as u64;
     }
-    heap_addr = (heap_addr + 4095 as u32) & 0xFFFFF000 as u32;
+    heap_addr = (heap_addr + 4095 as u64) & 0xFFFFF000 as u64;
     var ram_end = lp_plat_memory_end();
-    if (ram_end == 0 as u32) {
-        ram_end = 134217728 as u32;   /* conservative fallback */
+    if (ram_end == 0 as u64) {
+        ram_end = 134217728 as u64;   /* conservative fallback */
     }
-    var heap_end = ram_end - 1048576 as u32;   /* reserve 1 MB */
-    if (heap_end <= heap_addr || heap_end - heap_addr < 8388608 as u32) {
+    var heap_end = ram_end - 1048576 as u64;   /* reserve 1 MB */
+    if (heap_end <= heap_addr || heap_end - heap_addr < 8388608 as u64) {
         println("FATAL: not enough RAM for the kernel heap");
         println("  need at least 8 MB after the loaded module");
         while (true) { lp_plat_halt(); }
     }
     var heap_size = heap_end - heap_addr;
-    if (heap_size > 67108864 as u32) {
-        heap_size = 67108864 as u32;   /* 64 MB cap */
+    if (heap_size > 67108864 as u64) {
+        heap_size = 67108864 as u64;   /* 64 MB cap */
     }
     lp_alloc_init(heap_addr as ptr[u8], heap_size);
     println("[0] Heap: {heap_size} bytes at {heap_addr} (RAM end {ram_end})");

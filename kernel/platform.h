@@ -13,7 +13,7 @@ typedef struct {
     uint32_t framebuffer_height;
     uint32_t framebuffer_pitch;
     uintptr_t module_start;
-    uint32_t module_size;
+    uint64_t module_size;
     void *acpi_rsdp;
     void *boot_services;
 } lp_boot_info;
@@ -34,10 +34,10 @@ void lp_plat_set_color(uint8_t c);
 void lp_plat_page_up(void);
 void lp_plat_page_down(void);
 uint32_t lp_plat_module_count(void);
-uint32_t lp_plat_module_start(uint32_t idx);
-uint32_t lp_plat_module_size(uint32_t idx);
-uint32_t lp_plat_module_end(uint32_t idx);
-uint32_t lp_plat_memory_end(void);
+uint64_t lp_plat_module_start(uint32_t idx);
+uint64_t lp_plat_module_size(uint32_t idx);
+uint64_t lp_plat_module_end(uint32_t idx);
+uint64_t lp_plat_memory_end(void);
 void lp_plat_reboot(void);
 void lp_plat_poweroff(void);
 

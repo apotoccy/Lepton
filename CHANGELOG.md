@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Widen module, memory, and heap size APIs to 64-bit across BIOS32, UEFI64, and the kernel runtime; remove 64-bit pointer-truncation warnings from the shared core.
+
 - Add `iso-s9`, a BIOS-only USB-bootable image with SmolLM2 for the S9.
   The hybrid image's BIOS USB MBR is incomplete; the S9 uses this image while
   the hybrid remains the UEFI/Ryzen image.

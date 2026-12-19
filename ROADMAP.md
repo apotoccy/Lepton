@@ -17,7 +17,8 @@ Compiler and OS for edge AI inference, from 32-bit PCs to modern devices.
 - **Platforms:** shared core, BIOS32 shim, and UEFI64 implementation. The
   UEFI64 kernel loads SmolLM2-135M-Instruct Q4_0 from the ESP, supports
   `ask`/`chat`, and accepts Ctrl+C cancellation. A BIOS32+UEFI64 hybrid ISO
-  boots both paths.
+  boots both paths. The address ABI now carries 64-bit module, memory, and
+  heap sizes; large-model page regions are next.
 - **Next focus:** native PS/2/USB input, APIC ownership, and field validation
   on Ryzen hardware. UEFI64 now uses the optimized build path, a PIC/PIT timer
   interrupt, and verified native ask/chat.

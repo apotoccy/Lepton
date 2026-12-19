@@ -33,8 +33,9 @@ kernel/arch/uefi64/        UEFI64 platform and boot
 | `make iso` | Stable | BIOS GRUB ISO |
 
 `kernel64-check` is a compile check; the bootable target is `uefi64-kernel`.
-The shared core still contains 32-bit pointer assumptions, but the low-memory
-UEFI model/heap region keeps addresses below 4 GB.
+The platform address ABI is 64-bit; the low-memory UEFI model/heap region is
+still temporarily below 4 GB and will be replaced by page-allocated regions in
+the next stage.
 
 The UEFI64 hello application boots under OVMF, prints over serial and GOP,
 reports the UEFI memory map, and locates the Graphics Output Protocol.

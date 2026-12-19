@@ -11,6 +11,7 @@ extern void vga_cursor_right(void);
 typedef unsigned int   uint32_t;
 typedef unsigned short uint16_t;
 typedef unsigned char  uint8_t;
+typedef unsigned long long uint64_t;
 typedef __SIZE_TYPE__  size_t;
 
 /* ---------- port I/O ---------- */
@@ -140,10 +141,10 @@ static unsigned long heap_used = 0;
 static unsigned char *heap_start = 0;
 static unsigned long heap_max = 0;
 
-void lp_alloc_init(void *start, uint32_t size) {
+void lp_alloc_init(void *start, uint64_t size) {
     heap_start = (unsigned char *)start;
     heap_used = 0;
-    heap_max = (unsigned long)size;
+    heap_max = size;
 }
 
 char *lp_alloc(unsigned long n);
@@ -156,9 +157,9 @@ char *lp_alloc_bytes(long long n) {
 char *lp_alloc(unsigned long n) {
     n = (n + 15UL) & ~15UL;
     if (heap_start == 0) return (char *)0;
-    if (heap_used + n > heap_max) return (char *)0;
+    if (heap_used + (uint64_t)n > heap_max) return (char *)0;
     char *p = (char *)&heap_start[heap_used];
-    heap_used += n;
+    heap_used += (uint64_t)n;
     return p;
 }
 
@@ -185,8 +186,8 @@ long long lp_alloc_mark(void) {
 }
 
 void lp_alloc_release(long long mark) {
-    if (mark >= 0 && (unsigned long)mark <= heap_used) {
-        heap_used = (unsigned long)mark;
+    if (mark >= 0 && (uint64_t)mark <= heap_used) {
+        heap_used = (uint64_t)mark;
     }
 }
 

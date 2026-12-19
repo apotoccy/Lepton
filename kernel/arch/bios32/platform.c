@@ -40,9 +40,9 @@ void lp_plat_set_color(uint8_t c) { vga_set_color(c); }
 void lp_plat_page_up(void) { vga_page_up(); }
 void lp_plat_page_down(void) { vga_page_down(); }
 uint32_t lp_plat_module_count(void) { return mb_module_count(); }
-uint32_t lp_plat_module_start(uint32_t idx) { return mb_module_start(idx); }
-uint32_t lp_plat_module_size(uint32_t idx) { return mb_module_size(idx); }
-uint32_t lp_plat_module_end(uint32_t idx) { return mb_module_end(idx); }
-uint32_t lp_plat_memory_end(void) { return mb_memory_end(); }
+uint64_t lp_plat_module_start(uint32_t idx) { return (uint64_t)mb_module_start(idx); }
+uint64_t lp_plat_module_size(uint32_t idx) { return (uint64_t)mb_module_size(idx); }
+uint64_t lp_plat_module_end(uint32_t idx) { return (uint64_t)mb_module_end(idx); }
+uint64_t lp_plat_memory_end(void) { return (uint64_t)mb_memory_end(); }
 void lp_plat_reboot(void) { lp_reboot(); }
 void lp_plat_poweroff(void) { lp_poweroff(); }
