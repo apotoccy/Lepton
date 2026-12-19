@@ -9,7 +9,7 @@ modern-platform upgrade. Keep it current after every development session.
 - Last tag: `v0.5.0` at `e17d79d`
 - Latest completed session: **56 — 4K context**
 - In progress: **57 — Stage 1 benchmark (hardware results pending)**
-- Latest commit at handoff: `9c31f10`
+- Latest commit at handoff: `5cb8fd8`
 - `main` is ahead of `origin/main`; run `git status` for the current delta.
 
 The S9 BIOS32 path is frozen as the legacy target. Modern development targets
@@ -121,6 +121,19 @@ uses the boot-derived heap fallback.
 - Qwen `ask`/chat at 4K and full Llama 8B QA were not completed under QEMU.
 - Commit: `b87a145`.
 
+### Correctness fix — Qwen RoPE base
+
+- `build_rope_freqs` now computes `ln(base)` instead of choosing only
+  `ln(10000)` or `ln(100000)`.
+- This fixes Qwen `rope_base=1000000`; Llama 3.1 uses 500000 and also benefits.
+- Qwen2.5-Coder-0.5B Q4_K_M:
+  - `fwdpos 0 1` -> token 1820 (`Path`);
+  - QEMU `ask` -> prefill 312.83 s, answer 82.23 s;
+  - output: `I'm sorry, but I'm not` (coherent, not arithmetic).
+- The earlier Qwen 1.5B `bbe` result was produced before this fix and is
+  invalid for quality; retest it.
+- Commit: `5cb8fd8`.
+
 ### Session 57 — Stage 1 benchmark (in progress)
 
 - Added `STAGE1-BENCHMARK.md` with Qwen/Llama measurement tables and commands.
@@ -216,11 +229,12 @@ UEFI fwdpos -> 28
   ~4.92 GB; full load has not completed under QEMU, so verify it on Ryzen.
 - FAT32 still cannot hold a >4 GB GGUF file; use the raw partition.
 - Q4_K_M works; Qwen2 is the quick verified test path.
-- Qwen fwdpos was verified at 4K; long Qwen `ask`/prefill and Llama 8B
-  hardware measurements are pending.
+- Qwen 0.5B fwdpos and a QEMU `ask` were verified after the RoPE fix; Qwen
+  1.5B and Llama 8B need retesting with the fix. Hardware measurements are
+  pending.
 - Current verified test models are SmolLM2 Q4_0, SmolLM2 Q4_K_M, and
-  Qwen2.5-Coder-1.5B Q4_K_M at 4K context; Llama 3.1 8B remains the real 8B
-  target and needs a Ryzen run.
+  Qwen2.5-Coder-0.5B Q4_K_M after the RoPE fix. Qwen 1.5B and Llama 3.1 8B
+  need retesting at 4K after the fix; Llama remains the real 8B target.
 - `make raw-model-disk` creates a ~190 MB test image with SmolLM2 by default;
   use `RAW_MODEL=` for Qwen or Llama.
 - Mixed K-quant models (Q4_K_M etc.) are still refused.
