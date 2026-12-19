@@ -2939,15 +2939,13 @@ fn main() {
                         if (emb.name_len == 0 as u64) {
                             println("  token_embd.weight not found");
                         } else {
-                            let edim = emb.dim0 as i64;
-                            let eblocks = edim / 32;
-                            let erow_off = edata + (emb.data_offset as i64)
-                                         + etok * eblocks * 18;
                             let erow = scratch_bytes as ptr[f32];
-                            dequant_q4_0_tensor((em + erow_off) as ptr[u8],
-                                                erow, eblocks);
-                            println("  token {etok}: '{decode_tok(em, tok_table, tok_count, etok as u32)}'");
-                            println("  d[0]={erow[0]} d[1]={erow[1]} d[2]={erow[2]} d[3]={erow[3]}");
+                            if (!dequant_row_tensor(em, edata, emb, etok, erow)) {
+                                println("  embed: unsupported token_embd type {emb.ggml_type}");
+                            } else {
+                                println("  token {etok}: '{decode_tok(em, tok_table, tok_count, etok as u32)}'");
+                                println("  d[0]={erow[0]} d[1]={erow[1]} d[2]={erow[2]} d[3]={erow[3]}");
+                            }
                         }
                     }
                 } else if (starts_with(text, "forward")) {
